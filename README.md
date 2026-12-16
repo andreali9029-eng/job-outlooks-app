@@ -66,7 +66,9 @@ small same-origin proxy. The dev server proxies `/jb/*` → `jobbank.gc.ca` auto
 
 ## Tests
 
-`npm test` runs the Vitest suite (39 tests, no network):
+`npm test` runs the Vitest suite (39 tests, no network). Node 22 is required — the
+jsdom/undici build used by the component test does not load on Node 20, and every
+workflow pins `node-version: 22` for that reason.
 
 | File | Covers |
 |---|---|
