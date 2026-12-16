@@ -1,8 +1,11 @@
 # Daily Job Bank data refresh (runs in the cloud — no local PC needed)
 # 1. Scrapes live job counts (14 occupations x 14 regions) + job previews
 # 2. Rebuilds the front-end trend JSONs
-# 3. Commits + pushes any changes to master
-#    (the push then triggers deploy.yml, which rebuilds and ships GitHub Pages)
+# 3. Runs the test suite — a broken scrape fails here and is never committed
+# 4. Commits + pushes any changes to master
+# 5. Builds and publishes gh-pages in the SAME run
+#    (a GITHUB_TOKEN push cannot trigger deploy.yml, so deployment has to
+#     happen inline or the live site silently goes stale)
 name: Daily Job Bank data
 
 on:
@@ -40,6 +43,23 @@ jobs:
           python scripts/build_jobcount_latest.py
           python scripts/build_jobcount_history.py
 
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Install front-end dependencies
+        run: npm ci
+
+      - name: Test data contracts before committing
+        run: npm test
+
+      - name: Build static site
+        run: npm run build
+        env:
+          BASE_PATH: /job-outlooks-app/
+
       - name: Commit and push data changes
         run: |
           git config user.name "github-actions[bot]"
@@ -52,3 +72,11 @@ jobs:
           else
             echo "No data changes today."
           fi
+
+      - name: Publish to GitHub Pages
+        uses: peaceiris/actions-gh-pages@v4
+        with:
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          publish_dir: ./dist
+          publish_branch: gh-pages
+          force_orphan: true

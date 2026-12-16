@@ -64,12 +64,28 @@ small same-origin proxy. The dev server proxies `/jb/*` → `jobbank.gc.ca` auto
 - **GitHub Pages:** static-only hosting cannot proxy to Job Bank — Job Posting Match
   would fail there. Use Vercel/Netlify/Cloudflare instead.
 
-## Automation (Windows Task Scheduler)
+## Tests
 
-| Task | Schedule | What it does |
+`npm test` runs the Vitest suite (39 tests, no network):
+
+| File | Covers |
+|---|---|
+| `tests/netPay.test.js` | Payroll invariants: gross = net + deductions, EI/CPP caps, QPIP only in QC, ON health-premium bands, union-dues clamping |
+| `tests/data-contract.test.js` | The JSON the daily/monthly pipelines rewrite: 516 occupations, NOC group counts, `YK` vs `YT` key split, outlook 0–4, non-negative counts, history aligned with the latest snapshot |
+| `tests/occboard.test.jsx` | Occupation board: sector vs province scope, ranking, missing ratings, Yukon key fallback, Esc to close, French chrome |
+
+## Automation (GitHub Actions)
+
+| Workflow | Trigger | What it does |
 |---|---|---|
-| `JobBank JobCount Daily` | Daily 08:00 | Scrape postings for 14 hot occupations × 14 regions → refresh front-end data + history |
-| `JobBank StatCan Auto` | Daily 08:30 | HEAD-check StatCan tables (download + rebuild only when updated; 28-day force fallback); auto-detects new Job Bank outlook releases each year |
+| `daily-data.yml` | Daily 12:00 UTC | Scrape Job Bank counts + previews → rebuild trend JSONs → `npm test` → build → commit/push → publish `gh-pages` |
+| `monthly-statcan.yml` | 1st of month, 12:00 UTC | StatCan LFS + JVW refresh → `npm test` → build → commit/push → publish `gh-pages` |
+| `deploy.yml` | Push to `master` | `npm test` → build → publish `gh-pages` |
+| `ci.yml` | Pull request | `npm test` → build |
+
+Tests run before the data commit, so a broken scrape fails the run instead of being
+published. The data workflows publish `gh-pages` themselves because a push made with
+`GITHUB_TOKEN` does not trigger `deploy.yml`.
 
 > **Note (2026-10-21):** Statistics Canada's servers were down that day. The front-end trend JSONs were unaffected; once StatCan is back, the scheduled task automatically re-downloads and restores the source files. Pipelines validate downloaded files before ever replacing existing data.
 

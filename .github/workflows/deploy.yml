@@ -1,6 +1,7 @@
 # Build and deploy the PWA to GitHub Pages (gh-pages branch)
-# Triggers: any push to master (code changes AND daily data updates) + manual run.
-# Replaces the old manual "worktree deploy" procedure — the cloud does it now.
+# Triggers: any human push to master + manual run.
+# Note: pushes made by the data workflows use GITHUB_TOKEN and therefore do not
+# trigger this file — daily-data.yml and monthly-statcan.yml publish themselves.
 name: Deploy to GitHub Pages
 
 on:
@@ -26,6 +27,9 @@ jobs:
 
       - name: Install dependencies
         run: npm ci
+
+      - name: Run unit and data-contract tests
+        run: npm test
 
       - name: Build static site
         run: npm run build

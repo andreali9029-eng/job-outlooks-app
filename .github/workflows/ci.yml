@@ -1,0 +1,37 @@
+# Test gate for pull requests (master pushes are covered by deploy.yml, which
+# runs the same suite before publishing).
+# Scheduled data workflows cannot trigger this file: pushes made with
+# GITHUB_TOKEN do not start new workflow runs. That is why daily-data.yml and
+# monthly-statcan.yml run the same suite inline before they commit.
+name: CI
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run unit and data-contract tests
+        run: npm test
+
+      - name: Build static site
+        run: npm run build
+        env:
+          BASE_PATH: /job-outlooks-app/
